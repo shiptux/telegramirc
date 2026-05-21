@@ -248,8 +248,13 @@ async def irc_serve():
 async def main():
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+
+    def _signal_handler(signum, _frame):
+        logging.info(f'Signal {signal.Signals(signum).name} received')
+        loop.call_soon_threadsafe(stop.set)
+
+    signal.signal(signal.SIGINT, _signal_handler)
+    signal.signal(signal.SIGTERM, _signal_handler)
 
     await irc_serve()
     tg_task = asyncio.create_task(telegram_serve())
