@@ -113,7 +113,7 @@ async def telegram_serve():
 
     dp = Dispatcher()
     dp.include_router(router)
-    await dp.start_polling(bot)
+    await dp.start_polling(bot, handle_signals=False)
 
 
 class IRCClient(pydle.Client):
