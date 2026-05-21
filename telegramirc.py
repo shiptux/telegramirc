@@ -86,11 +86,11 @@ async def telegram_serve():
                     else:
                         fwd_msgs[target] = msg
 
-            except:
+            except Exception:
                 logging.warning(f"TG Failed to process messages: {str(fwd_msgs)}", exc_info=True)
                 try:
                     await tg_q.put((config["telegram"]["fallback_chatid"], f"TG Failed to process messages: {html.escape(str(fwd_msgs))}"))
-                except:
+                except Exception:
                     pass
 
             else:
@@ -99,14 +99,14 @@ async def telegram_serve():
                         await send_message_with_retry(target, fwd_msgs[target])
                     # except MessageIsTooLong:
                     #     logging.warning(f"TG Failed to send message: {fwd_msgs[target]} to {target}, possible loop detected, disabled retrying.", exc_info=True)
-                    except:
+                    except Exception:
                         logging.warning(f"TG Failed to send message: {fwd_msgs[target]} to {target}", exc_info=True)
                         if target == config["telegram"]["fallback_chatid"] and "TG Failed to send message" in fwd_msgs[target]:
                             logging.warning(f"TG Failed to send fallback message.")
                         else:
                             try:
                                 await tg_q.put((config["telegram"]["fallback_chatid"], f"TG Failed to send message: {html.escape(fwd_msgs[target])} to {target}"))
-                            except:
+                            except Exception:
                                 pass
 
     asyncio.create_task(queue_watch())
@@ -222,11 +222,11 @@ class IRCClient(pydle.Client):
                     await self.ctcp(name, *msg)
                 else:
                     await self.message(name, msg)
-            except:
+            except Exception:
                 logging.warning(f"IRC Failed to send message: {msg} to {name}", exc_info=True)
                 try:
                     await tg_q.put((config["telegram"]["fallback_chatid"], f"IRC Failed to send message: {html.escape(msg)} to {name}"))
-                except:
+                except Exception:
                     pass
 
 
