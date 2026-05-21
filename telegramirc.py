@@ -3,6 +3,7 @@ import html
 import logging
 import pydle
 import re
+import signal
 import sys
 import toml
 from aiogram import Bot, Dispatcher, Router
@@ -23,6 +24,8 @@ irc_q = asyncio.Queue()
 tg_q = asyncio.Queue()
 i2t_map = {channel: config["channel"][channel]["chatid"] for channel in config["channel"]}
 t2i_map = {chatid: channel for channel, chatid in i2t_map.items()}
+
+irc_client = None
 
 
 async def telegram_serve():
@@ -228,22 +231,37 @@ class IRCClient(pydle.Client):
 
 
 async def irc_serve():
+    global irc_client
     if config["irc"].get("password", None):
-        client = IRCClient(
+        irc_client = IRCClient(
             config["irc"]["username"],
             sasl_username=config["irc"]["username"],
             sasl_password=config["irc"]["password"],
             sasl_identity=config["irc"]["username"]
         )
     else:
-        client = IRCClient(config["irc"]["username"])
+        irc_client = IRCClient(config["irc"]["username"])
 
-    await client.connect(config["irc"]["server"], tls=True, tls_verify=True)
+    await irc_client.connect(config["irc"]["server"], tls=True, tls_verify=True)
 
 
 async def main():
+    loop = asyncio.get_running_loop()
+    stop = asyncio.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+
     await irc_serve()
-    await telegram_serve()
+    tg_task = asyncio.create_task(telegram_serve())
+    await stop.wait()
+
+    logging.info('Shutdown signal received, disconnecting IRC...')
+    if irc_client is not None:
+        try:
+            await irc_client.quit('Shutting down')
+        except Exception:
+            logging.warning('IRC graceful disconnect failed', exc_info=True)
+    tg_task.cancel()
 
 
 if __name__ == '__main__':
